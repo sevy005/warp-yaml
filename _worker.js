@@ -2371,6 +2371,12 @@ function uniqueNodeName(used, base) {
     throw new Error(`节点名冲突过多，无法为 ${base} 分配唯一名称`);
 }
 
+function annotatedNodeName(protocol, index, endpoint) {
+    const ip = String((endpoint && endpoint.ip) || "");
+    const label = /^\d+\.\d+\.\d+\.\d+$/.test(ip) ? ip.replace(/\.\d+$/, ".x") : ip;
+    return `${protocol}-${index + 1} · ${label}:${endpoint && endpoint.port}`;
+}
+
 // AmneziaWG I1 伪造 DNS A 应答的域名池。
 // 约束：① 域名本身托管在 Cloudflare（A 记录天然是 CF anycast IP，与 WARP 端点同属 CF 网络，
 // 避免「应答指向非 CF IP、流量却发往 CF 端点」的语义矛盾）；② 选国内可正常访问、未被墙的站点，
@@ -2612,7 +2618,7 @@ function 生成proxies(wg, masque, endpoints = CFG.endpoints, includeIpv6 = fals
     for (const protocol of PROTOCOL_ORDER) {
         // 每协议独立展开（序号各自从 1 起）；IPv6 来源时同协议 IPv4 在前、IPv6 补充节点在后，序号连续
         expandEndpoints(protocol, masque, endpoints, includeIpv6).forEach((endpoint, index) => {
-            const baseName = `${protocol}-${index + 1}`;
+            const baseName = annotatedNodeName(protocol, index, endpoint);
             const name = uniqueNodeName(used, baseName);
             nodeNames.push(name);
             blocks.push(renderProxy(protocol, wg, masque, endpoint, name));
@@ -3051,7 +3057,7 @@ function 生成Shadowrocket链接(wg, masque, endpoints = CFG.endpoints, include
 
     for (const protocol of PROTOCOL_ORDER) {
         expandEndpoints(protocol, masque, endpoints, includeIpv6).forEach((endpoint, index) => {
-            const name = uniqueNodeName(used, `${protocol}-${index + 1}`);
+            const name = uniqueNodeName(used, annotatedNodeName(protocol, index, endpoint));
             if (protocol === PROTOCOL_AWG) {
                 links.push(shadowrocketWgLink(wg, endpoint, name));
             } else {
