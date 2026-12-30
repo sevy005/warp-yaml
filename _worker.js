@@ -4777,7 +4777,7 @@ async function handleSub(env, url, ua, includeIpv6 = false) {
             "content-disposition": 'attachment; filename="Warp.yaml"',
             "Profile-web-page-url": url.protocol + "//" + url.host,
             "Cache-Control": "no-store",
-            "profile-update-interval": "24",
+            "profile-update-interval": "6",
         },
     });
 }
