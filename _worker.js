@@ -2374,7 +2374,7 @@ function uniqueNodeName(used, base) {
 function annotatedNodeName(protocol, index, endpoint) {
     const ip = String((endpoint && endpoint.ip) || "");
     const label = /^\d+\.\d+\.\d+\.\d+$/.test(ip) ? ip.replace(/\.\d+$/, ".x") : ip;
-    return `${protocol}-${index + 1} · ${label}:${endpoint && endpoint.port}`;
+    return `🇸🇬 新加坡-${protocol}-${index + 1} · ${label}:${endpoint && endpoint.port}`;
 }
 
 // AmneziaWG I1 伪造 DNS A 应答的域名池。
@@ -3118,7 +3118,7 @@ const VPNGATE_API_URL = "https://www.vpngate.net/api/iphone/";
  * 既是一次上游成功写入 KV 库存的节点数上限（库存就是某次上游结果的原样快照，不会累积），
  * 也是响应侧合并前的每边上限——响应 = 库存（≤24）+ 最新版（≤24）去重后最多 48 个。
  */
-const VPNGATE_MAX_NODES = 24;
+const VPNGATE_MAX_NODES = 30;
 /** 拉取 VPN Gate API 的超时（毫秒）；超时后保留流式读取中已完整收到的 CSV 行。 */
 const VPNGATE_TIMEOUT_MS = 6000;
 /** 落地节点块 dialer-proxy 固定指向的分组（WARP 载体，组名带 emoji）。 */
@@ -3469,20 +3469,39 @@ function selectVpnGateNodes(nodes, max) {
     if (!limit) return [];
     const picked = [];
     const pickedNodes = new Set();
-    const covered = new Set();
+    const counts = new Map();
+    const capFor = (cc) => (cc === "US" || cc === "JP" ? 10 : 4);
+    const take = (node) => {
+        const cc = normalizeVpnGateCountryCode(node.countryShort);
+        picked.push(node);
+        pickedNodes.add(node);
+        counts.set(cc, (counts.get(cc) || 0) + 1);
+    };
     for (const node of nodes) {
         if (picked.length >= limit) break;
         const cc = normalizeVpnGateCountryCode(node.countryShort);
-        if (covered.has(cc)) continue;
-        covered.add(cc);
-        picked.push(node);
-        pickedNodes.add(node);
+        if (counts.has(cc)) continue;
+        take(node);
     }
     for (const node of nodes) {
         if (picked.length >= limit) break;
         if (pickedNodes.has(node)) continue;
-        picked.push(node);
-        pickedNodes.add(node);
+        const cc = normalizeVpnGateCountryCode(node.countryShort);
+        if (cc !== "US" && cc !== "JP") continue;
+        if ((counts.get(cc) || 0) >= capFor(cc)) continue;
+        take(node);
+    }
+    for (const node of nodes) {
+        if (picked.length >= limit) break;
+        if (pickedNodes.has(node)) continue;
+        const cc = normalizeVpnGateCountryCode(node.countryShort);
+        if ((counts.get(cc) || 0) >= capFor(cc)) continue;
+        take(node);
+    }
+    for (const node of nodes) {
+        if (picked.length >= limit) break;
+        if (pickedNodes.has(node)) continue;
+        take(node);
     }
     return picked;
 }
